@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Анализатор Excel-файлов</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            background-color: #ffffff;
+            color: #333333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px 0;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .header h1 {
+            color: #1e3a8a;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666666;
+            font-size: 1.1rem;
+        }
+
+        .upload-section {
+            background-color: #f8fafc;
+            border: 2px dashed #1e3a8a;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #3b82f6;
+            background-color: #f1f5f9;
+        }
+
+        .upload-section.dragover {
+            border-color: #3b82f6;
+            background-color: #dbeafe;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .upload-btn {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            margin-bottom: 15px;
+        }
+
+        .upload-btn:hover {
+            background-color: #3b82f6;
+        }
+
+        .file-info {
+            margin-top: 15px;
+            color: #666666;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #1e3a8a;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background-color: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .data-section {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .section-title {
+            color: #1e3a8a;
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .table-container {
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow: auto;
+            margin-bottom: 30px;
+            max-height: 60vh; /* Ограничиваем высоту таблицы */
+            max-width: 100%;
+            position: relative;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            table-layout: fixed; /* Фиксированная ширина колонок */
+        }
+
+        .data-table th {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 12px 8px;
+            text-align: left;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .data-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #e0e0e0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 0; /* Для правильной работы text-overflow */
+        }
+
+        .data-table tr:nth-child(even) {
+            background-color: #f8fafc;
+        }
+
+        .data-table tr:hover {
+            background-color: #e0e7ff;
+        }
+
+        /* Стили для скроллбаров */
+        .table-container::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 6px;
+        }
+
+        .table-container::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 6px;
+        }
+
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        /* Для Firefox */
+        .table-container {
+            scrollbar-width: thin;
+            scrollbar-color: #c1c1c1 #f1f1f1;
+        }
+
+        .load-more-btn {
+            background-color: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            margin: 20px 0;
+            transition: background-color 0.3s ease;
+        }
+
+        .load-more-btn:hover {
+            background-color: #1e3a8a;
+        }
+
+        .load-more-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .data-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .load-all-btn {
+            background-color: #7c3aed;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .load-all-btn:hover {
+            background-color: #5b21b6;
+        }
+
+        .load-all-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .recalculate-btn {
+            background-color: #059669;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .recalculate-btn:hover {
+            background-color: #047857;
+        }
+
+        .recalculate-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .generate-pdf-btn {
+            background-color: #dc2626;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .generate-pdf-btn:hover {
+            background-color: #b91c1c;
+        }
+
+        .generate-pdf-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .analytics-card {
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #1e3a8a;
+        }
+
+        .analytics-card h3 {
+            color: #1e3a8a;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .analytics-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .analytics-item:last-child {
+            border-bottom: none;
+        }
+
+        .analytics-label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        .analytics-value {
+            color: #1e3a8a;
+            font-weight: bold;
+        }
+
+        .charts-section {
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            color: #1e3a8a;
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+            margin: 0 auto;
+        }
+
+        .ai-section {
+            background-color: #f8fafc;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .ai-section h2 {
+            color: #1e3a8a;
+            margin-bottom: 20px;
+        }
+
+        .ai-placeholder {
+            background-color: #9ca3af;
+            color: white;
+            padding: 40px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+        }
+
+        .ai-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .ai-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ai-selector label {
+            font-weight: bold;
+            color: #555;
+            font-size: 0.9rem;
+        }
+
+        .ai-selector select {
+            padding: 8px 12px;
+            border: 1px solid #d0d0d0;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            font-size: 0.9rem;
+            background-color: white;
+            min-width: 200px;
+        }
+
+        .ai-selector select:focus {
+            outline: none;
+            border-color: #1e3a8a;
+            box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.1);
+        }
+
+        .ai-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-text {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .status-text.connected {
+            color: #059669;
+            font-weight: bold;
+        }
+
+        .status-text.error {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .ai-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .analyze-btn, .analyze-file-btn {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .analyze-btn:hover, .analyze-file-btn:hover {
+            background-color: #3b82f6;
+        }
+
+        .analyze-btn:disabled, .analyze-file-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .ai-result {
+            background-color: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: left;
+        }
+
+        .ai-result .ai-placeholder {
+            background-color: #f3f4f6;
+            color: #666;
+            border: 1px dashed #d0d0d0;
+        }
+
+        .ai-analysis {
+            background-color: #f8fafc;
+            border-left: 4px solid #1e3a8a;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .ai-analysis h3 {
+            color: #1e3a8a;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .ai-analysis p {
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .ai-loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .ai-loading .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #1e3a8a;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        .chart-controls {
+            background-color: #f8fafc;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-controls h3 {
+            color: #1e3a8a;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .chart-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            align-items: end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        .form-control {
+            padding: 8px 12px;
+            border: 1px solid #d0d0d0;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            font-size: 0.9rem;
+            background-color: white;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #1e3a8a;
+            box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.1);
+        }
+
+        .create-chart-btn {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .create-chart-btn:hover {
+            background-color: #3b82f6;
+        }
+
+        .create-chart-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .chart-title {
+            color: #1e3a8a;
+            font-size: 1.3rem;
+            margin: 0;
+            text-align: left;
+        }
+
+        .delete-chart-btn {
+            background-color: #dc2626;
+            color: white;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.8rem;
+        }
+
+        .delete-chart-btn:hover {
+            background-color: #b91c1c;
+        }
+
+        .delete-all-charts-btn {
+            background-color: #dc2626;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 0.9rem;
+            margin-left: 10px;
+        }
+
+        .delete-all-charts-btn:hover {
+            background-color: #b91c1c;
+        }
+
+        /* Стили для модального окна */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 0;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            background-color: #d1fae5;
+            color: #065f46;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: #065f46;
+        }
+
+        .close {
+            color: #065f46;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: #047857;
+        }
+
+        .modal-body {
+            padding: 20px;
+            color: #333;
+        }
+
+        .modal-body p {
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+
+        .modal-footer {
+            padding: 15px 20px;
+            text-align: right;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .modal-footer button {
+            background-color: #1e3a8a;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .modal-footer button:hover {
+            background-color: #3b82f6;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .table-container {
+                max-height: 50vh;
+            }
+            
+            .data-table {
+                font-size: 0.8rem;
+            }
+            
+            .data-table th,
+            .data-table td {
+                padding: 8px 4px;
+            }
+            
+            .table-info {
+                font-size: 0.8rem;
+            }
+            
+            .modal-content {
+                margin: 10% auto;
+                width: 95%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Анализатор Excel-файлов</h1>
+            <p>Загрузите Excel-файл для анализа данных и визуализации</p>
+        </div>
+
+        <div class="upload-section" id="uploadSection">
+            <input type="file" id="fileInput" class="file-input" accept=".xlsx,.xls,.csv">
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                Выбрать файл (Excel или CSV)
+            </button>
+            <div class="file-info" id="fileInfo"></div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Обрабатываем файл...</p>
+        </div>
+
+        <div class="error" id="error" style="display: none;"></div>
+
+        <div class="data-section" id="dataSection">
+            <h2 class="section-title">Данные из файла</h2>
+            
+            <div class="table-info" id="tableInfo" style="margin-bottom: 15px; color: #666; font-size: 0.9rem;">
+                <!-- Здесь будет информация о таблице -->
+            </div>
+            
+            <div class="table-container">
+                <table class="data-table" id="dataTable">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+            
+            <div class="data-controls">
+                <button class="load-more-btn" id="loadMoreBtn" onclick="loadMoreData()">
+                    Показать ещё 100 строк
+                </button>
+                <button class="load-all-btn" id="loadAllBtn" onclick="loadAllData()">
+                    📄 Добавить остальные строки
+                </button>
+                <button class="recalculate-btn" id="recalculateBtn" onclick="recalculateAnalytics()" style="display: none;">
+                    🔄 Пересчитать
+                </button>
+            </div>
+
+            <div class="analytics-section">
+                <h2 class="section-title">Базовая аналитика</h2>
+                <div class="analytics-grid" id="analyticsGrid"></div>
+            </div>
+
+            <div class="charts-section" id="chartsSection">
+                <h2 class="section-title">Визуализация данных</h2>
+                
+                <div class="chart-controls" id="chartControls" style="display: none;">
+                    <h3>Создать пользовательскую диаграмму</h3>
+                    <div class="chart-form">
+                        <div class="form-group">
+                            <label for="chartType">Тип диаграммы:</label>
+                            <select id="chartType" class="form-control">
+                                <option value="">Выберите тип</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group" id="numericColumnGroup" style="display: none;">
+                            <label for="numericColumn">Числовой столбец:</label>
+                            <select id="numericColumn" class="form-control">
+                                <option value="">Выберите столбец</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group" id="categoricalColumnGroup" style="display: none;">
+                            <label for="categoricalColumn">Категориальный столбец:</label>
+                            <select id="categoricalColumn" class="form-control">
+                                <option value="">Выберите столбец</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group" id="datetimeColumnGroup" style="display: none;">
+                            <label for="datetimeColumn">Столбец с датой:</label>
+                            <select id="datetimeColumn" class="form-control">
+                                <option value="">Выберите столбец</option>
+                            </select>
+                        </div>
+                        
+                        <button class="create-chart-btn" onclick="createCustomChart()">
+                            Создать диаграмму
+                        </button>
+                        <button class="delete-all-charts-btn" onclick="deleteAllCharts()">
+                            Удалить все диаграммы
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="chartsContainer"></div>
+            </div>
+
+            <div class="ai-section">
+                <h2>Анализ от нейросети</h2>
+                
+                <!-- Выбор нейросети -->
+                <div class="ai-controls">
+                    <div class="ai-selector">
+                        <label for="aiType">Выберите нейросеть:</label>
+                        <select id="aiType" onchange="switchAI()">
+                            <option value="">-- Выберите нейросеть --</option>
+                            <option value="gigachat">🤖 GigaChat</option>
+                            <option value="yandex">☁️ YandexGPT</option>
+                        </select>
+                    </div>
+                    
+                    <div class="ai-status" id="aiStatus">
+                        <span class="status-text">Статус: Не выбрана</span>
+                    </div>
+                </div>
+                
+                <!-- Кнопки управления -->
+                <div class="ai-buttons">
+                    <button class="analyze-btn" onclick="analyzeWithAI()" disabled>
+                        🔍 Анализировать таблицу
+                    </button>
+                    <button class="analyze-file-btn" onclick="analyzeFileWithAI()" disabled>
+                        📄 Анализировать файл
+                    </button>
+                </div>
+                
+                <!-- Результат анализа -->
+                <div class="ai-result" id="aiResult">
+                    <div class="ai-placeholder">
+                        Выберите нейросеть и нажмите кнопку анализа
+                    </div>
+                </div>
+                
+                <!-- Кнопка создания PDF отчета -->
+                <div style="margin-top: 30px; text-align: center;">
+                    <button class="generate-pdf-btn" id="generatePdfBtn" onclick="generatePDFReport()" style="display: none;">
+                        📊 Создать PDF отчет
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для подтверждения создания отчета -->
+    <div id="reportModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✅ PDF отчет создан</h3>
+                <span class="close" onclick="closeReportModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p><strong>Файл:</strong> <span id="reportPath"></span></p>
+                <p><strong>Время создания:</strong> <span id="reportTime"></span></p>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closeReportModal()">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = [];
+        let currentColumns = [];
+        let currentAnalytics = {};
+        let currentCharts = [];
+        let totalRows = 0;
+        let loadedRows = 0;
+        let chartInstances = [];
+        let currentFile = null;
+        let currentAIResult = null; // Добавляем переменную для AI результата
+
+        // Drag and drop functionality
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileUpload(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+
+        function handleFileUpload(file) {
+            if (!file.name.match(/\.(xlsx|xls|csv)$/)) {
+                showError('Пожалуйста, выберите файл Excel (.xlsx или .xls) или CSV (.csv)');
+                return;
+            }
+
+            showLoading(true);
+            showError('');
+            
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    currentData = data.data;
+                    currentColumns = data.columns;
+                    currentAnalytics = data.analytics;
+                    currentCharts = data.charts;
+                    totalRows = data.total_rows;
+                    loadedRows = data.data.length;
+                    currentFile = file; // Сохраняем файл для создания диаграмм
+                    
+                    displayData();
+                    displayAnalytics();
+                    displayCharts();
+                    showDataSection();
+                    
+                    // Загружаем опции для пользовательских диаграмм
+                    loadChartOptions(file);
+                    
+                    // Сбрасываем состояние AI селектора при загрузке новых данных
+                    resetAIState();
+                    
+                    // Скрываем кнопку пересчета при первой загрузке
+                    document.getElementById('recalculateBtn').style.display = 'none';
+                } else {
+                    showError(data.error || 'Произошла ошибка при загрузке файла');
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showError('Ошибка сети: ' + error.message);
+            });
+        }
+
+        function calculateColumnWidths() {
+            const minWidth = 80; // Минимальная ширина колонки
+            const maxWidth = 200; // Максимальная ширина колонки
+            const headerPadding = 20; // Дополнительное место для заголовка
+            
+            const widths = [];
+            
+            currentColumns.forEach((column, colIndex) => {
+                let maxLength = column.length; // Длина заголовка
+                
+                // Находим максимальную длину в данных
+                currentData.forEach(row => {
+                    const value = row[column];
+                    if (value !== null && value !== undefined) {
+                        const strValue = String(value);
+                        maxLength = Math.max(maxLength, strValue.length);
+                    }
+                });
+                
+                // Рассчитываем ширину на основе длины текста
+                let width = Math.max(minWidth, Math.min(maxWidth, maxLength * 8 + headerPadding));
+                
+                // Ограничиваем общую ширину таблицы
+                const totalColumns = currentColumns.length;
+                const maxTotalWidth = 1200; // Максимальная общая ширина
+                const avgWidth = maxTotalWidth / totalColumns;
+                
+                if (width > avgWidth * 1.5) {
+                    width = avgWidth * 1.5;
+                }
+                
+                widths.push(Math.round(width));
+            });
+            
+            return widths;
+        }
+
+        function displayData() {
+            const tableHead = document.getElementById('tableHead');
+            const tableBody = document.getElementById('tableBody');
+            const tableInfo = document.getElementById('tableInfo');
+            
+            // Показываем информацию о таблице
+            tableInfo.innerHTML = `
+                <strong>Информация о таблице:</strong> 
+                Показано ${currentData.length} строк из ${totalRows} | 
+                Колонок: ${currentColumns.length} | 
+                <span style="color: #1e3a8a;">Используйте прокрутку для просмотра всех данных</span>
+            `;
+            
+            // Рассчитываем оптимальную ширину колонок
+            const columnWidths = calculateColumnWidths();
+            
+            // Создаем заголовки таблицы
+            tableHead.innerHTML = '';
+            const headerRow = document.createElement('tr');
+            currentColumns.forEach((column, index) => {
+                const th = document.createElement('th');
+                th.textContent = column;
+                th.style.width = columnWidths[index] + 'px';
+                th.title = column; // Подсказка при наведении
+                headerRow.appendChild(th);
+            });
+            tableHead.appendChild(headerRow);
+            
+            // Создаем строки данных
+            tableBody.innerHTML = '';
+            currentData.forEach(row => {
+                const tr = document.createElement('tr');
+                currentColumns.forEach((column, index) => {
+                    const td = document.createElement('td');
+                    const value = row[column] !== null && row[column] !== undefined ? String(row[column]) : '';
+                    td.textContent = value;
+                    td.style.width = columnWidths[index] + 'px';
+                    td.title = value; // Подсказка при наведении
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+            
+            // Обновляем кнопки управления данными
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
+            const loadAllBtn = document.getElementById('loadAllBtn');
+            const recalculateBtn = document.getElementById('recalculateBtn');
+            
+            const hasMoreData = loadedRows < totalRows;
+            
+            loadMoreBtn.disabled = !hasMoreData;
+            loadAllBtn.disabled = !hasMoreData;
+            
+            if (hasMoreData) {
+                loadMoreBtn.textContent = `Показать ещё 100 строк (${loadedRows}/${totalRows})`;
+                loadAllBtn.textContent = `📄 Добавить остальные строки (${totalRows - loadedRows} строк)`;
+            } else {
+                loadMoreBtn.textContent = 'Все данные загружены';
+                loadAllBtn.textContent = 'Все данные загружены';
+            }
+            
+            // Показываем кнопку пересчета если данные были добавлены
+            if (recalculateBtn) {
+                recalculateBtn.style.display = 'inline-block';
+            }
+            
+            // Управляем состоянием кнопок анализа
+            updateAnalyzeButtonsState();
+        }
+
+        function updateAnalyzeButtonsState() {
+            const analyzeBtn = document.querySelector('.analyze-btn');
+            const analyzeFileBtn = document.querySelector('.analyze-file-btn');
+            
+            // Обе кнопки анализа недоступны, если нейросеть не выбрана
+            const aiNotSelected = !currentAI;
+            
+            if (analyzeBtn) {
+                analyzeBtn.disabled = aiNotSelected;
+                if (aiNotSelected) {
+                    analyzeBtn.title = 'Сначала выберите нейросеть';
+                } else {
+                    analyzeBtn.title = 'Анализировать данные таблицы';
+                }
+            }
+            
+            if (analyzeFileBtn) {
+                // Кнопка "Анализировать файл" недоступна в двух случаях:
+                // 1. Если нейросеть не выбрана
+                // 2. Если все данные уже загружены в память
+                const allDataLoaded = loadedRows >= totalRows;
+                analyzeFileBtn.disabled = aiNotSelected || allDataLoaded;
+                
+                if (aiNotSelected) {
+                    analyzeFileBtn.title = 'Сначала выберите нейросеть';
+                } else if (allDataLoaded) {
+                    analyzeFileBtn.title = 'Все данные уже загружены в память. Используйте "Анализировать таблицу"';
+                } else {
+                    analyzeFileBtn.title = 'Анализировать весь исходный файл';
+                }
+            }
+        }
+
+        function displayAnalytics() {
+            const analyticsGrid = document.getElementById('analyticsGrid');
+            analyticsGrid.innerHTML = '';
+            
+            // Общая статистика
+            const generalCard = createAnalyticsCard('Общая информация', [
+                ['Всего строк', currentAnalytics.total_rows],
+                ['Всего столбцов', currentAnalytics.total_columns]
+            ]);
+            analyticsGrid.appendChild(generalCard);
+            
+            // Информация по столбцам
+            Object.values(currentAnalytics.columns_info).forEach(columnInfo => {
+                const items = [
+                    ['Уникальных значений', columnInfo.unique_count],
+                    ['Пустых значений', columnInfo.null_count],
+                    ['Тип данных', columnInfo.data_type]
+                ];
+                
+                if (columnInfo.sum !== undefined) {
+                    items.push(['Сумма', columnInfo.sum.toLocaleString()]);
+                    items.push(['Среднее', columnInfo.mean.toFixed(2)]);
+                    items.push(['Минимум', columnInfo.min]);
+                    items.push(['Максимум', columnInfo.max]);
+                }
+                
+                const card = createAnalyticsCard(columnInfo.name, items);
+                analyticsGrid.appendChild(card);
+            });
+            
+            // Показываем кнопку создания PDF отчета
+            const generatePdfBtn = document.getElementById('generatePdfBtn');
+            if (generatePdfBtn) {
+                generatePdfBtn.style.display = 'inline-block';
+            }
+        }
+
+        function loadMoreData() {
+            if (!currentFile) {
+                alert('Файл не загружен');
+                return;
+            }
+
+            showLoading(true);
+            
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('data', JSON.stringify({
+                offset: loadedRows,
+                limit: 100
+            }));
+
+            fetch('/load_more', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    // Добавляем новые данные к существующим
+                    currentData = currentData.concat(data.data);
+                    loadedRows = currentData.length;
+                    
+                    // Обновляем отображение данных
+                    displayData();
+                    
+                    // Скрываем аналитику и диаграммы, так как они устарели
+                    hideAnalyticsAndCharts();
+                    
+                } else {
+                    showError('Ошибка при загрузке дополнительных данных: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showError('Ошибка сети: ' + error.message);
+            });
+        }
+
+        function loadAllData() {
+            if (!currentFile) {
+                alert('Файл не загружен');
+                return;
+            }
+
+            showLoading(true);
+            
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('data', JSON.stringify({
+                offset: loadedRows,
+                limit: totalRows - loadedRows  // Загружаем все оставшиеся строки
+            }));
+
+            fetch('/load_more', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    // Добавляем все оставшиеся данные
+                    currentData = currentData.concat(data.data);
+                    loadedRows = currentData.length;
+                    
+                    // Обновляем отображение данных
+                    displayData();
+                    
+                    // Скрываем аналитику и диаграммы, так как они устарели
+                    hideAnalyticsAndCharts();
+                    
+                } else {
+                    showError('Ошибка при загрузке всех данных: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showError('Ошибка сети: ' + error.message);
+            });
+        }
+
+        function recalculateAnalytics() {
+            if (!currentFile) {
+                alert('Файл не загружен');
+                return;
+            }
+
+            showLoading(true);
+            
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('data', JSON.stringify({
+                loaded_rows: loadedRows
+            }));
+
+            fetch('/recalculate_analytics', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    // Обновляем аналитику
+                    currentAnalytics = data.analytics;
+                    
+                    // Сохраняем пользовательские диаграммы перед обновлением
+                    const customCharts = currentCharts.filter(chart => chart.id && chart.id.startsWith('custom_'));
+                    console.log('📊 Сохраняем пользовательские диаграммы:', customCharts.length);
+                    customCharts.forEach(chart => {
+                        console.log('📊 Сохраняем диаграмму:', chart.title, 'ID:', chart.id);
+                    });
+                    
+                    // Обновляем автоматические диаграммы, но сохраняем пользовательские
+                    currentCharts = data.charts;
+                    console.log('📊 Загружены новые автоматические диаграммы:', currentCharts.length);
+                    
+                    // Добавляем обратно пользовательские диаграммы
+                    customCharts.forEach(chart => {
+                        currentCharts.push(chart);
+                        console.log('📊 Восстанавливаем пользовательскую диаграмму:', chart.title, 'ID:', chart.id);
+                    });
+                    
+                    console.log('📊 Итого диаграмм после пересчета:', currentCharts.length);
+                    console.log('📊 Финальное содержимое currentCharts:', currentCharts.map(chart => ({
+                        title: chart.title,
+                        type: chart.type,
+                        id: chart.id
+                    })));
+                    
+                    // Показываем секции аналитики и диаграмм
+                    const analyticsSection = document.querySelector('.analytics-section');
+                    const chartsSection = document.getElementById('chartsSection');
+                    analyticsSection.style.display = 'block';
+                    chartsSection.style.display = 'block';
+                    
+                    // Показываем обновленную аналитику
+                    displayAnalytics();
+                    
+                    // Показываем диаграммы
+                    displayCharts();
+                    
+                    // Скрываем кнопку пересчета
+                    document.getElementById('recalculateBtn').style.display = 'none';
+                    
+                    // Активируем модуль AI анализа
+                    activateAIAnalysis();
+                    
+                } else {
+                    showError('Ошибка при пересчете аналитики: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showError('Ошибка сети: ' + error.message);
+            });
+        }
+
+        function hideAnalyticsAndCharts() {
+            // Полностью скрываем секцию аналитики
+            const analyticsSection = document.querySelector('.analytics-section');
+            analyticsSection.style.display = 'none';
+            
+            // Полностью скрываем секцию диаграмм
+            const chartsSection = document.getElementById('chartsSection');
+            chartsSection.style.display = 'none';
+            
+            // Очищаем AI результат
+            currentAIResult = null;
+        }
+
+        function activateAIAnalysis() {
+            // Активируем кнопки AI анализа
+            const analyzeBtn = document.querySelector('.analyze-btn');
+            
+            if (analyzeBtn) {
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function createAnalyticsCard(title, items) {
+            const card = document.createElement('div');
+            card.className = 'analytics-card';
+            
+            const titleEl = document.createElement('h3');
+            titleEl.textContent = title;
+            card.appendChild(titleEl);
+            
+            items.forEach(([label, value]) => {
+                const item = document.createElement('div');
+                item.className = 'analytics-item';
+                
+                const labelEl = document.createElement('span');
+                labelEl.className = 'analytics-label';
+                labelEl.textContent = label;
+                
+                const valueEl = document.createElement('span');
+                valueEl.className = 'analytics-value';
+                valueEl.textContent = value;
+                
+                item.appendChild(labelEl);
+                item.appendChild(valueEl);
+                card.appendChild(item);
+            });
+            
+            return card;
+        }
+
+        function displayCharts() {
+            console.log('📊 Начинаем отображение диаграмм...');
+            console.log('📋 Количество диаграмм для отображения:', currentCharts.length);
+            
+            const chartsContainer = document.getElementById('chartsContainer');
+            chartsContainer.innerHTML = '';
+            
+            // Уничтожаем предыдущие диаграммы
+            chartInstances.forEach(chart => chart.destroy());
+            chartInstances = [];
+            
+            if (currentCharts.length === 0) {
+                const noChartsMsg = document.createElement('div');
+                noChartsMsg.className = 'chart-container';
+                noChartsMsg.innerHTML = '<p style="text-align: center; color: #666;">Недостаточно данных для построения диаграмм</p>';
+                chartsContainer.appendChild(noChartsMsg);
+                return;
+            }
+            
+            currentCharts.forEach((chartData, index) => {
+                console.log(`📊 Отображаем диаграмму ${index + 1}:`, {
+                    title: chartData.title,
+                    type: chartData.type,
+                    id: chartData.id,
+                    isCustom: chartData.id && chartData.id.startsWith('custom_')
+                });
+                
+                const chartContainer = document.createElement('div');
+                chartContainer.className = 'chart-container';
+                
+                // Добавляем ID для пользовательских диаграмм
+                if (chartData.id) {
+                    chartContainer.dataset.chartId = chartData.id;
+                }
+                
+                // Создаем заголовок с кнопкой удаления
+                const chartHeader = document.createElement('div');
+                chartHeader.className = 'chart-header';
+                
+                const chartTitle = document.createElement('h3');
+                chartTitle.className = 'chart-title';
+                chartTitle.textContent = chartData.title;
+                chartHeader.appendChild(chartTitle);
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-chart-btn';
+                deleteBtn.textContent = 'Удалить';
+                chartHeader.appendChild(deleteBtn);
+                
+                chartContainer.appendChild(chartHeader);
+                
+                const chartWrapper = document.createElement('div');
+                chartWrapper.className = 'chart-wrapper';
+                chartContainer.appendChild(chartWrapper);
+                
+                chartsContainer.appendChild(chartContainer);
+                
+                const canvas = document.createElement('canvas');
+                chartWrapper.appendChild(canvas);
+                
+                const ctx = canvas.getContext('2d');
+                const chart = new Chart(ctx, {
+                    type: chartData.type,
+                    data: chartData.data,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: false
+                            }
+                        },
+                        scales: chartData.type !== 'pie' ? {
+                            y: {
+                                beginAtZero: true
+                            }
+                        } : undefined
+                    }
+                });
+                
+                // Устанавливаем onclick для кнопки удаления после создания диаграммы
+                deleteBtn.onclick = function() {
+                    deleteCustomChart(chartContainer, chart);
+                };
+                
+                chartInstances.push(chart);
+                console.log(`✅ Диаграмма "${chartData.title}" успешно отображена`);
+            });
+            
+            console.log('📊 Отображение диаграмм завершено. Итого отображено:', chartInstances.length);
+            console.log('📊 Пользовательских диаграмм в currentCharts:', currentCharts.filter(chart => chart.id && chart.id.startsWith('custom_')).length);
+        }
+
+        function deleteCustomChart(chartContainer, chart) {
+            if (confirm('Вы уверены, что хотите удалить эту диаграмму?')) {
+                // Уничтожаем диаграмму Chart.js
+                chart.destroy();
+                
+                // Удаляем диаграмму из массива chartInstances
+                const index = chartInstances.indexOf(chart);
+                if (index > -1) {
+                    chartInstances.splice(index, 1);
+                }
+                
+                // Удаляем диаграмму из currentCharts
+                const chartId = chartContainer.dataset.chartId;
+                if (chartId) {
+                    const chartIndex = currentCharts.findIndex(chartData => chartData.id === chartId);
+                    if (chartIndex > -1) {
+                        currentCharts.splice(chartIndex, 1);
+                        console.log('📊 Диаграмма удалена из currentCharts:', chartId);
+                    }
+                }
+                
+                // Удаляем контейнер из DOM
+                chartContainer.remove();
+            }
+        }
+
+        function deleteAllCharts() {
+            if (confirm('Вы уверены, что хотите удалить все диаграммы?')) {
+                // Уничтожаем все диаграммы Chart.js
+                chartInstances.forEach(chart => chart.destroy());
+                chartInstances = [];
+                
+                // Очищаем currentCharts
+                currentCharts = [];
+                console.log('📊 Все диаграммы удалены из currentCharts');
+                
+                // Очищаем контейнер диаграмм
+                const chartsContainer = document.getElementById('chartsContainer');
+                chartsContainer.innerHTML = '';
+                
+                // Показываем сообщение о том, что диаграмм нет
+                const noChartsMsg = document.createElement('div');
+                noChartsMsg.className = 'chart-container';
+                noChartsMsg.innerHTML = '<p style="text-align: center; color: #666;">Диаграммы удалены. Создайте новые диаграммы или загрузите файл заново для автоматических диаграмм.</p>';
+                chartsContainer.appendChild(noChartsMsg);
+            }
+        }
+
+
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function showError(message) {
+            const errorEl = document.getElementById('error');
+            if (message) {
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+            } else {
+                errorEl.style.display = 'none';
+            }
+        }
+
+        function showDataSection() {
+            document.getElementById('dataSection').style.display = 'block';
+        }
+
+        function loadChartOptions(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/get_chart_options', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    setupChartControls(data.chart_options);
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка при загрузке опций диаграмм:', error);
+            });
+        }
+
+        function setupChartControls(chartOptions) {
+            const chartControls = document.getElementById('chartControls');
+            const chartTypeSelect = document.getElementById('chartType');
+            const numericColumnSelect = document.getElementById('numericColumn');
+            const categoricalColumnSelect = document.getElementById('categoricalColumn');
+            const datetimeColumnSelect = document.getElementById('datetimeColumn');
+
+            // Очищаем предыдущие опции
+            chartTypeSelect.innerHTML = '<option value="">Выберите тип</option>';
+            numericColumnSelect.innerHTML = '<option value="">Выберите столбец</option>';
+            categoricalColumnSelect.innerHTML = '<option value="">Выберите столбец</option>';
+            datetimeColumnSelect.innerHTML = '<option value="">Выберите столбец</option>';
+
+            // Добавляем доступные типы диаграмм
+            chartOptions.available_charts.forEach(chart => {
+                const option = document.createElement('option');
+                option.value = chart.type;
+                option.textContent = chart.name;
+                chartTypeSelect.appendChild(option);
+            });
+
+            // Добавляем числовые столбцы
+            chartOptions.numeric_columns.forEach(column => {
+                const option = document.createElement('option');
+                option.value = column;
+                option.textContent = column;
+                numericColumnSelect.appendChild(option);
+            });
+
+            // Добавляем категориальные столбцы
+            chartOptions.categorical_columns.forEach(column => {
+                const option = document.createElement('option');
+                option.value = column;
+                option.textContent = column;
+                categoricalColumnSelect.appendChild(option);
+            });
+
+            // Добавляем столбцы с датами
+            chartOptions.datetime_columns.forEach(column => {
+                const option = document.createElement('option');
+                option.value = column;
+                option.textContent = column;
+                datetimeColumnSelect.appendChild(option);
+            });
+
+            // Показываем контролы
+            chartControls.style.display = 'block';
+
+            // Добавляем обработчики событий
+            chartTypeSelect.addEventListener('change', updateColumnVisibility);
+        }
+
+        function updateColumnVisibility() {
+            const chartType = document.getElementById('chartType').value;
+            const numericGroup = document.getElementById('numericColumnGroup');
+            const categoricalGroup = document.getElementById('categoricalColumnGroup');
+            const datetimeGroup = document.getElementById('datetimeColumnGroup');
+
+            // Скрываем все группы
+            numericGroup.style.display = 'none';
+            categoricalGroup.style.display = 'none';
+            datetimeGroup.style.display = 'none';
+
+            // Показываем нужные группы в зависимости от типа диаграммы
+            if (chartType === 'bar') {
+                numericGroup.style.display = 'block';
+                categoricalGroup.style.display = 'block';
+            } else if (chartType === 'line') {
+                numericGroup.style.display = 'block';
+                datetimeGroup.style.display = 'block';
+            } else if (chartType === 'pie') {
+                categoricalGroup.style.display = 'block';
+            }
+        }
+
+        function generatePDFReport() {
+            if (!currentAnalytics) {
+                alert('Сначала загрузите данные и сгенерируйте аналитику');
+                return;
+            }
+
+            const generatePdfBtn = document.getElementById('generatePdfBtn');
+            generatePdfBtn.disabled = true;
+            generatePdfBtn.textContent = '📊 Создание отчета...';
+
+            // Проверяем наличие AI анализа
+            const hasAIAnalysis = currentAIResult !== null;
+            if (hasAIAnalysis) {
+                console.log('✅ AI анализ будет включен в отчет');
+            } else {
+                console.log('ℹ️ AI анализ не найден, отчет будет создан без него');
+            }
+
+            // Подготавливаем данные для отчета
+            console.log('📊 Подготовка данных для PDF отчета...');
+            console.log('📋 currentCharts:', currentCharts);
+            console.log('📋 Количество диаграмм в currentCharts:', currentCharts ? currentCharts.length : 0);
+            
+            // Детальный анализ диаграмм
+            if (currentCharts && currentCharts.length > 0) {
+                currentCharts.forEach((chart, index) => {
+                    console.log(`📊 Диаграмма ${index + 1}:`, {
+                        title: chart.title,
+                        type: chart.type,
+                        id: chart.id,
+                        hasData: !!chart.data,
+                        dataKeys: chart.data ? Object.keys(chart.data) : []
+                    });
+                });
+            } else {
+                console.log('⚠️ currentCharts пуст или не определен');
+            }
+            
+            const reportData = {
+                filename: currentFile ? currentFile.name : 'Неизвестный файл',
+                analytics: currentAnalytics,
+                charts: currentCharts || [],
+                ai_analysis: currentAIResult || null
+            };
+            
+            console.log('📄 Данные для отчета:', reportData);
+
+            fetch('/generate_pdf_report', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(reportData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Показываем модальное окно с информацией об отчете
+                    showReportModal(data.report_path);
+                } else {
+                    alert(`Ошибка при создании PDF отчета: ${data.error}`);
+                }
+            })
+            .catch(error => {
+                alert('Ошибка при создании PDF отчета: ' + error.message);
+            })
+            .finally(() => {
+                generatePdfBtn.disabled = false;
+                generatePdfBtn.textContent = '📊 Создать PDF отчет';
+            });
+        }
+
+        function showReportModal(reportPath) {
+            const modal = document.getElementById('reportModal');
+            const reportPathSpan = document.getElementById('reportPath');
+            const reportTimeSpan = document.getElementById('reportTime');
+            const modalBody = modal.querySelector('.modal-body');
+            
+            reportPathSpan.textContent = reportPath;
+            reportTimeSpan.textContent = new Date().toLocaleString();
+            
+            // Удаляем предыдущую информацию об AI анализе
+            const existingAiInfo = modalBody.querySelector('p:last-child');
+            if (existingAiInfo && existingAiInfo.innerHTML.includes('AI анализ')) {
+                existingAiInfo.remove();
+            }
+            
+            // Добавляем информацию о включенном AI анализе
+            const hasAIAnalysis = currentAIResult !== null;
+            if (hasAIAnalysis) {
+                const aiInfo = document.createElement('p');
+                aiInfo.innerHTML = `<strong>AI анализ:</strong> ✅ Включен в отчет`;
+                aiInfo.style.color = '#059669';
+                aiInfo.style.marginTop = '10px';
+                
+                modalBody.appendChild(aiInfo);
+            }
+            
+            modal.style.display = 'block';
+        }
+
+        function closeReportModal() {
+            const modal = document.getElementById('reportModal');
+            modal.style.display = 'none';
+        }
+
+        // Закрытие модального окна при клике вне его
+        window.onclick = function(event) {
+            const modal = document.getElementById('reportModal');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        // ============================================================================
+        // ФУНКЦИИ ДЛЯ РАБОТЫ С НЕЙРОСЕТЯМИ
+        // ============================================================================
+
+        let currentAI = null;
+
+        function resetAIState() {
+            // Сбрасываем состояние AI селектора
+            currentAI = null;
+            currentAIResult = null; // Очищаем предыдущий результат AI анализа
+            
+            const aiTypeSelect = document.getElementById('aiType');
+            const statusElement = document.getElementById('aiStatus');
+            const analyzeBtn = document.querySelector('.analyze-btn');
+            const analyzeFileBtn = document.querySelector('.analyze-file-btn');
+            const aiResult = document.getElementById('aiResult');
+            
+            // Сбрасываем селектор
+            aiTypeSelect.value = '';
+            
+            // Сбрасываем статус
+            statusElement.innerHTML = '<span class="status-text">Статус: Не выбрана</span>';
+            
+            // Делаем кнопки неактивными
+            analyzeBtn.disabled = true;
+            analyzeFileBtn.disabled = true;
+            
+            // Очищаем результат анализа
+            aiResult.innerHTML = `
+                <div class="ai-placeholder">
+                    Выберите нейросеть и нажмите кнопку анализа
+                </div>
+            `;
+            
+            // Обновляем состояние кнопок анализа
+            updateAnalyzeButtonsState();
+            
+            console.log('🔄 Состояние AI селектора сброшено');
+        }
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            // Устанавливаем начальное состояние AI селектора
+            resetAIState();
+            // Затем проверяем статус с сервера
+            checkAIStatus();
+        });
+
+        function switchAI() {
+            const aiType = document.getElementById('aiType').value;
+            const statusElement = document.getElementById('aiStatus');
+            const analyzeBtn = document.querySelector('.analyze-btn');
+            const analyzeFileBtn = document.querySelector('.analyze-file-btn');
+            
+            if (!aiType) {
+                statusElement.innerHTML = '<span class="status-text">Статус: Не выбрана</span>';
+                analyzeBtn.disabled = true;
+                currentAI = null;
+                updateAnalyzeFileButtonState();
+                return;
+            }
+
+            // Показываем загрузку
+            statusElement.innerHTML = '<span class="status-text">Подключение...</span>';
+            analyzeBtn.disabled = true;
+            analyzeFileBtn.disabled = true;
+
+            fetch('/ai/switch', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ ai_type: aiType })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentAI = aiType;
+                    statusElement.innerHTML = `<span class="status-text connected">Статус: Подключен к ${aiType}</span>`;
+                    // Кнопки анализа зависят от состояния загрузки данных
+                    updateAnalyzeButtonsState();
+                } else {
+                    statusElement.innerHTML = `<span class="status-text error">Ошибка: ${data.error}</span>`;
+                    analyzeBtn.disabled = true;
+                    analyzeFileBtn.disabled = true;
+                    currentAI = null;
+                }
+            })
+            .catch(error => {
+                statusElement.innerHTML = `<span class="status-text error">Ошибка сети: ${error.message}</span>`;
+                analyzeBtn.disabled = true;
+                currentAI = null;
+                updateAnalyzeFileButtonState();
+            });
+        }
+
+        function checkAIStatus() {
+            fetch('/ai/status')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const status = data.status;
+                    const statusElement = document.getElementById('aiStatus');
+                    const aiTypeSelect = document.getElementById('aiType');
+                    
+                    if (status.current_ai) {
+                        currentAI = status.current_ai;
+                        aiTypeSelect.value = status.current_ai;
+                        statusElement.innerHTML = `<span class="status-text connected">Статус: Подключен к ${status.current_ai}</span>`;
+                        // Кнопки анализа зависят от состояния загрузки данных
+                        updateAnalyzeButtonsState();
+                    } else {
+                        // Устанавливаем начальное состояние
+                        currentAI = null;
+                        aiTypeSelect.value = '';
+                        statusElement.innerHTML = '<span class="status-text">Статус: Не выбрана</span>';
+                        document.querySelector('.analyze-btn').disabled = true;
+                        document.querySelector('.analyze-file-btn').disabled = true;
+                    }
+                } else {
+                    // В случае ошибки также устанавливаем начальное состояние
+                    currentAI = null;
+                    const aiTypeSelect = document.getElementById('aiType');
+                    const statusElement = document.getElementById('aiStatus');
+                    aiTypeSelect.value = '';
+                    statusElement.innerHTML = '<span class="status-text">Статус: Не выбрана</span>';
+                    document.querySelector('.analyze-btn').disabled = true;
+                    updateAnalyzeFileButtonState();
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка при проверке статуса AI:', error);
+                // В случае ошибки сети также устанавливаем начальное состояние
+                currentAI = null;
+                const aiTypeSelect = document.getElementById('aiType');
+                const statusElement = document.getElementById('aiStatus');
+                aiTypeSelect.value = '';
+                statusElement.innerHTML = '<span class="status-text">Статус: Не выбрана</span>';
+                document.querySelector('.analyze-btn').disabled = true;
+                updateAnalyzeFileButtonState();
+            });
+        }
+
+        function analyzeWithAI() {
+            if (!currentData || currentData.length === 0) {
+                alert('Сначала загрузите данные для анализа');
+                return;
+            }
+
+            // Кнопка неактивна, если нейросеть не выбрана, поэтому дополнительная проверка не нужна
+
+            const resultElement = document.getElementById('aiResult');
+            resultElement.innerHTML = `
+                <div class="ai-loading">
+                    <div class="spinner"></div>
+                    <p>Анализируем ${currentData.length} строк данных с помощью ${currentAI}...</p>
+                </div>
+            `;
+
+            // Берем все загруженные данные
+            const tableData = currentData;
+
+            fetch('/ai/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    table_data: tableData,
+                    ai_type: currentAI
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Сохраняем результат AI анализа для PDF отчета
+                    currentAIResult = data;
+                    
+                    resultElement.innerHTML = `
+                        <div class="ai-analysis">
+                            <h3>Анализ от ${data.ai_type}</h3>
+                            <p><strong>Проанализировано строк:</strong> ${data.rows_analyzed}${data.total_rows && data.total_rows > data.rows_analyzed ? ` (из ${data.total_rows} всего)` : ''}</p>
+                            <div style="white-space: pre-wrap; line-height: 1.6;">${data.analysis}</div>
+                        </div>
+                    `;
+                } else {
+                    currentAIResult = null; // Очищаем результат при ошибке
+                    resultElement.innerHTML = `
+                        <div class="ai-analysis" style="border-left-color: #dc2626;">
+                            <h3>Ошибка анализа</h3>
+                            <p>${data.error}</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                resultElement.innerHTML = `
+                    <div class="ai-analysis" style="border-left-color: #dc2626;">
+                        <h3>Ошибка сети</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function analyzeFileWithAI() {
+            if (!currentFile) {
+                alert('Сначала загрузите файл для анализа');
+                return;
+            }
+
+            // Кнопка неактивна, если нейросеть не выбрана, поэтому дополнительная проверка не нужна
+
+            const resultElement = document.getElementById('aiResult');
+            resultElement.innerHTML = `
+                <div class="ai-loading">
+                    <div class="spinner"></div>
+                    <p>Анализируем весь файл с помощью ${currentAI}...</p>
+                </div>
+            `;
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('ai_type', currentAI);
+
+            fetch('/ai/analyze_file', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Сохраняем результат AI анализа для PDF отчета
+                    currentAIResult = data;
+                    
+                    resultElement.innerHTML = `
+                        <div class="ai-analysis">
+                            <h3>Анализ файла от ${data.ai_type}</h3>
+                            <p><strong>Проанализировано строк:</strong> ${data.rows_analyzed}${data.total_rows && data.total_rows > data.rows_analyzed ? ` (из ${data.total_rows} всего)` : ''}</p>
+                            <div style="white-space: pre-wrap; line-height: 1.6;">${data.analysis}</div>
+                        </div>
+                    `;
+                } else {
+                    currentAIResult = null; // Очищаем результат при ошибке
+                    resultElement.innerHTML = `
+                        <div class="ai-analysis" style="border-left-color: #dc2626;">
+                            <h3>Ошибка анализа файла</h3>
+                            <p>${data.error}</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                resultElement.innerHTML = `
+                    <div class="ai-analysis" style="border-left-color: #dc2626;">
+                        <h3>Ошибка сети</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function createCustomChart() {
+            console.log('🚀 Начинаем создание пользовательской диаграммы...');
+            
+            const chartType = document.getElementById('chartType').value;
+            const numericColumn = document.getElementById('numericColumn').value;
+            const categoricalColumn = document.getElementById('categoricalColumn').value;
+            const datetimeColumn = document.getElementById('datetimeColumn').value;
+
+            console.log('📋 Параметры диаграммы:', {
+                chartType,
+                numericColumn,
+                categoricalColumn,
+                datetimeColumn
+            });
+
+            if (!chartType) {
+                alert('Пожалуйста, выберите тип диаграммы');
+                return;
+            }
+
+            // Проверяем необходимые столбцы
+            if (chartType === 'bar' && (!numericColumn || !categoricalColumn)) {
+                alert('Для столбчатой диаграммы нужны числовой и категориальный столбцы');
+                return;
+            } else if (chartType === 'line' && (!numericColumn || !datetimeColumn)) {
+                alert('Для линейной диаграммы нужны числовой столбец и столбец с датой');
+                return;
+            } else if (chartType === 'pie' && !categoricalColumn) {
+                alert('Для круговой диаграммы нужен категориальный столбец');
+                return;
+            }
+
+            // Получаем текущий файл (нужно сохранить его при загрузке)
+            if (!currentFile) {
+                alert('Файл не загружен');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('chart_type', chartType);
+            if (numericColumn) formData.append('numeric_column', numericColumn);
+            if (categoricalColumn) formData.append('categorical_column', categoricalColumn);
+            if (datetimeColumn) formData.append('datetime_column', datetimeColumn);
+
+            console.log('📤 Отправляем данные на сервер:', {
+                chartType,
+                numericColumn,
+                categoricalColumn,
+                datetimeColumn,
+                fileName: currentFile.name
+            });
+
+            fetch('/generate_custom_chart', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('📡 Ответ сервера:', data);
+                if (data.success) {
+                    console.log('✅ Диаграмма создана успешно, добавляем на страницу...');
+                    console.log('📊 Данные диаграммы от сервера:', data.chart_data);
+                    addCustomChart(data.chart_data);
+                } else {
+                    console.error('❌ Ошибка при создании диаграммы:', data.error);
+                    alert('Ошибка при создании диаграммы: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('❌ Ошибка сети:', error);
+                alert('Ошибка сети: ' + error.message);
+            });
+        }
+
+        function addCustomChart(chartData) {
+            console.log('🔧 Начинаем создание пользовательской диаграммы:', chartData);
+            
+            const chartsContainer = document.getElementById('chartsContainer');
+            if (!chartsContainer) {
+                console.error('❌ Контейнер диаграмм не найден!');
+                return;
+            }
+            
+            // Добавляем уникальный ID к данным диаграммы
+            chartData.id = 'custom_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            
+            const chartContainer = document.createElement('div');
+            chartContainer.className = 'chart-container';
+            chartContainer.dataset.chartId = chartData.id;
+            
+            // Создаем заголовок с кнопкой удаления
+            const chartHeader = document.createElement('div');
+            chartHeader.className = 'chart-header';
+            
+            const chartTitle = document.createElement('h3');
+            chartTitle.className = 'chart-title';
+            chartTitle.textContent = chartData.title;
+            chartHeader.appendChild(chartTitle);
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-chart-btn';
+            deleteBtn.textContent = 'Удалить';
+            chartHeader.appendChild(deleteBtn);
+            
+            chartContainer.appendChild(chartHeader);
+            
+            const chartWrapper = document.createElement('div');
+            chartWrapper.className = 'chart-wrapper';
+            chartContainer.appendChild(chartWrapper);
+            
+            chartsContainer.appendChild(chartContainer);
+            
+            const canvas = document.createElement('canvas');
+            chartWrapper.appendChild(canvas);
+            
+            const ctx = canvas.getContext('2d');
+            const chart = new Chart(ctx, {
+                type: chartData.type,
+                data: chartData.data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: chartData.type !== 'pie' ? {
+                        y: {
+                            beginAtZero: true
+                        }
+                    } : undefined
+                }
+            });
+            
+            // Теперь устанавливаем onclick для кнопки удаления
+            deleteBtn.onclick = function() {
+                deleteCustomChart(chartContainer, chart);
+            };
+            
+            chartInstances.push(chart);
+            
+            // Добавляем новую диаграмму в currentCharts для включения в PDF отчет
+            currentCharts.push(chartData);
+            console.log('✅ Пользовательская диаграмма успешно создана и добавлена:', chartData.title);
+            console.log('📊 Всего диаграмм в currentCharts:', currentCharts.length);
+            console.log('📊 ID добавленной диаграммы:', chartData.id);
+            console.log('📊 Текущее содержимое currentCharts:', currentCharts.map(chart => ({
+                title: chart.title,
+                type: chart.type,
+                id: chart.id
+            })));
+        }
+    </script>
+</body>
+</html>

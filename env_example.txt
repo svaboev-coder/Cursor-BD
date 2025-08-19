@@ -1,0 +1,13 @@
+# Конфигурация для нейросетей
+# Скопируйте этот файл в .env и заполните своими значениями
+
+# GigaChat API ключ
+GIGACHAT_API_KEY=your_gigachat_api_key_here
+
+# Yandex Cloud конфигурация
+YANDEX_CLOUD_FOLDER=your_yandex_folder_id_here
+YANDEX_CLOUD_API=your_yandex_api_token_here
+
+
+
+
